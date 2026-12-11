@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS test_catalog (
+  id VARCHAR(36) PRIMARY KEY,
+  name VARCHAR(120) NOT NULL
+);

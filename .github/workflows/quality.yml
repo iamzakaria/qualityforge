@@ -1,0 +1,96 @@
+name: Quality gates
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '20 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run lint && npm run format:check && npm run typecheck && npm run unit
+      - run: npm audit --audit-level=high
+      - run: npm run traceability
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps --no-shell
+      - run: npm test -- --shard=${{ matrix.shard }}/2
+      - run: npm run gate
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-shard-${{ matrix.shard }}
+          retention-days: 14
+          path: |
+            playwright-report/
+            test-results/
+            allure-results/
+  visual:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --no-shell chromium
+      - run: npm run test:visual -- --update-snapshots=none
+      - run: npm run gate
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-results
+          retention-days: 14
+          path: |
+            playwright-report/
+            test-results/
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: docker compose up -d --wait postgres mysql
+      - run: npm run test:db && npm run gate
+        env:
+          POSTGRES_URL: postgres://qualityforge:qualityforge-local@127.0.0.1:55432/qualityforge
+          MYSQL_URL: mysql://qualityforge:qualityforge-local@127.0.0.1:53306/qualityforge
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: database-results
+          retention-days: 14
+          path: |
+            playwright-report/
+            test-results/
+            allure-results/
+      - run: docker compose down --volumes
+        if: always()

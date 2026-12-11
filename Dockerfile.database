@@ -1,0 +1,6 @@
+FROM node:24-bookworm-slim
+WORKDIR /qualityforge
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY . .
+CMD ["npm", "run", "test:db"]

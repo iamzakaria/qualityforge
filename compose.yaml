@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: qualityforge
+      POSTGRES_USER: qualityforge
+      POSTGRES_PASSWORD: qualityforge-local
+    ports:
+      - '127.0.0.1:55432:5432'
+    volumes:
+      - './docker/catalog.sql:/docker-entrypoint-initdb.d/01-catalog.sql:ro'
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'PGPASSWORD="$$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U qualityforge -d qualityforge -c "SELECT 1 FROM test_catalog"',
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: qualityforge
+      MYSQL_USER: qualityforge
+      MYSQL_PASSWORD: qualityforge-local
+      MYSQL_ROOT_PASSWORD: local-root-only
+    ports:
+      - '127.0.0.1:53306:3306'
+    volumes:
+      - './docker/catalog.sql:/docker-entrypoint-initdb.d/01-catalog.sql:ro'
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'mysql -h 127.0.0.1 -u qualityforge -p"$$MYSQL_PASSWORD" qualityforge -e "SELECT 1 FROM test_catalog"',
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  database-tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.database
+    environment:
+      # Database tests have no HTTP dependency. An explicit URL skips demo startup.
+      BASE_URL: 'http://127.0.0.1:4173'
+      POSTGRES_URL: 'postgres://qualityforge:qualityforge-local@postgres:5432/qualityforge'
+      MYSQL_URL: 'mysql://qualityforge:qualityforge-local@mysql:3306/qualityforge'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy

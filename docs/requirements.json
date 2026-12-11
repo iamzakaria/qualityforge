@@ -1,0 +1,9 @@
+{
+  "REQ-UI": "Desktop and emulated-mobile catalog and authenticated journey",
+  "REQ-API": "Product contract and missing routes",
+  "REQ-AUTH": "Session required, role policy and logout",
+  "REQ-HEADERS": "Security response headers",
+  "REQ-A11Y": "Automated catalog accessibility",
+  "REQ-VISUAL": "Chromium catalog screenshot",
+  "REQ-DB": "PostgreSQL and MySQL round trip"
+}
